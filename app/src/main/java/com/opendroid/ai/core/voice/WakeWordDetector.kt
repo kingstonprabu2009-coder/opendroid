@@ -10,15 +10,21 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.widget.Toast
 
 class WakeWordDetector(private val context: Context) {
+
+    companion object {
+        /** True only when Android exposes its private on-device recognizer on this device. */
+        fun supportsOnDeviceRecognition(context: Context): Boolean =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+    }
 
     private var speechRecognizer: SpeechRecognizer? = null
     private var intent: Intent? = null
     private var onWakeWordDetectedCallback: (() -> Unit)? = null
     private var isListening = false
-    private var lastToastError = -1
+    private var lastLoggedError = -1
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
     // Only these two streams are muted for the beep. Music/YouTube/TTS are NOT touched.
@@ -57,13 +63,6 @@ class WakeWordDetector(private val context: Context) {
         }
     }
 
-    private fun debugToast(text: String) {
-        // Wake-word recognition is owned by a Service; never assume its callback
-        // is running on the UI thread when displaying a diagnostic toast.
-        handler.post {
-            runCatching { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
-        }
-    }
 
     private fun errorName(error: Int): String = when (error) {
         SpeechRecognizer.ERROR_AUDIO -> "audio"
@@ -113,24 +112,22 @@ class WakeWordDetector(private val context: Context) {
 
         // Wake-word listening is on-device only. Never fall back to the default
         // network recognizer, which may upload ambient audio to a cloud service.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
-        ) {
+        if (supportsOnDeviceRecognition(context)) {
             try {
                 speechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             } catch (e: Exception) {
-                if (lastToastError != -99) {
-                    lastToastError = -99
-                    debugToast("Jarvis wake error: on-device speech service unavailable")
+                if (lastLoggedError != -99) {
+                    lastLoggedError = -99
+                    android.util.Log.w("JarvisWakeWord", "On-device speech service unavailable; use Tap to Speak")
                 }
                 isListening = false
                 unmuteBeep()
                 return
             }
         } else {
-            if (lastToastError != -99) {
-                lastToastError = -99
-                debugToast("Jarvis wake error: install an on-device speech service")
+            if (lastLoggedError != -99) {
+                lastLoggedError = -99
+                android.util.Log.i("JarvisWakeWord", "On-device recognition unavailable; manual voice input remains available")
             }
             isListening = false
             unmuteBeep()
@@ -147,9 +144,9 @@ class WakeWordDetector(private val context: Context) {
             override fun onError(error: Int) {
                 val normal = error == SpeechRecognizer.ERROR_NO_MATCH ||
                     error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-                if (!normal && error != lastToastError) {
-                    lastToastError = error
-                    debugToast("Jarvis wake error: ${errorName(error)}")
+                if (!normal && error != lastLoggedError) {
+                    lastLoggedError = error
+                    android.util.Log.w("JarvisWakeWord", "Recognizer error: ${errorName(error)}")
                 }
                 scheduleRestart(if (normal) 1000L else 3000L)
             }

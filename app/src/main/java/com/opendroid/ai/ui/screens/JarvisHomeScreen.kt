@@ -275,68 +275,6 @@ fun JarvisHomeScreen(
                 }
             }
 
-            if (!showSettings) {
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(AppTheme.colors.surface)
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf(
-                        JarvisMode.ORBIT to "Orbit",
-                        JarvisMode.CHAT to "Chat",
-                        JarvisMode.MOVE to "Move",
-                        JarvisMode.VOICE to "Voice",
-                        JarvisMode.REVERSE to "Reverse"
-                    ).forEach { (m, label) ->
-                        val selected = mode == m
-                        val tabBackground by animateColorAsState(
-                            targetValue = if (selected) Color(0xFF103B55) else Color.Transparent,
-                            animationSpec = tween(220),
-                            label = "mainTabBackground"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(tabBackground)
-                                .clickable {
-                                    mode = m
-                                    if (m != JarvisMode.ORBIT && serviceOn) {
-                                        context.startService(
-                                            Intent(context, OpenDroidService::class.java)
-                                                .setAction(OpenDroidService.ACTION_CANCEL_LISTEN)
-                                        )
-                                    }
-                                }
-                                .padding(vertical = 11.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                if (selected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(AccentCyan)
-                                    )
-                                }
-                                Text(
-                                    text = label,
-                                    maxLines = 1,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) Color.White else TextSecondary
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             Spacer(Modifier.height(8.dp))
 
             AnimatedContent(
@@ -439,7 +377,7 @@ fun JarvisHomeScreen(
                         agentState is AgentState.Listening -> AccentRed
                         agentState is AgentState.Thinking -> AccentPurple
                         agentState is AgentState.ExecutingPlan -> Color(0xFF35D07F)
-                        else -> Color(0xFF22D3FF)
+                        else -> Color(0xFFFFB547)
                     }
                     val glowColor by animateColorAsState(
                         targetValue = glowColorTarget,
@@ -471,7 +409,11 @@ fun JarvisHomeScreen(
                         agentState is AgentState.Thinking -> "THINKING"
                         agentState is AgentState.ExecutingPlan -> "WORKING"
                         agentState is AgentState.Error -> "ERROR"
-                        else -> if (serviceOn) "WAKE WORD ACTIVE" else "SERVICE STOPPED"
+                        else -> when {
+                            serviceOn && WakeWordDetector.supportsOnDeviceRecognition(context) -> "WAKE PHRASE ACTIVE"
+                            serviceOn -> "VOICE READY · TAP TO SPEAK"
+                            else -> "SYSTEM STANDBY"
+                        }
                     }
 
                     Column(
@@ -517,7 +459,7 @@ fun JarvisHomeScreen(
                                     style = Stroke(width = 2.4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                                 )
                                 drawArc(
-                                    color = Color(0xFFB388FF).copy(alpha = 0.56f),
+                                    color = Color(0xFFB56BFF).copy(alpha = 0.72f),
                                     startAngle = -orbitAngle * 0.65f + 155f,
                                     sweepAngle = 42f,
                                     useCenter = false,
@@ -532,18 +474,43 @@ fun JarvisHomeScreen(
                                 )
                                 drawCircle(glowColor, 3.dp.toPx(), dot)
                             }
-                            Image(
-                                painter = painterResource(R.drawable.jarvis_orb),
-                                contentDescription = "JARVIS live orb",
-                                contentScale = ContentScale.Fit,
-                                colorFilter = if (!serviceOn) null else ColorFilter.tint(glowColor.copy(alpha = 0.88f)),
+                            Box(
                                 modifier = Modifier
-                                    .size(224.dp)
+                                    .size(188.dp)
                                     .graphicsLayer {
                                         scaleX = if (active) pulse else 1f
                                         scaleY = if (active) pulse else 1f
                                     }
-                            )
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(
+                                                glowColor.copy(alpha = 0.30f),
+                                                Color(0xFF211B2D),
+                                                Color(0xFF100E18)
+                                            )
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        "J",
+                                        color = glowColor,
+                                        fontSize = 92.sp,
+                                        lineHeight = 96.sp,
+                                        fontWeight = FontWeight.Light,
+                                        letterSpacing = (-7).sp
+                                    )
+                                    Text(
+                                        "INTELLIGENCE CORE",
+                                        color = TextSecondary,
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 2.sp
+                                    )
+                                }
+                            }
                         }
 
                         Text(
@@ -624,9 +591,17 @@ fun JarvisHomeScreen(
 
                         if (lines == 0) Text(
                             text = if (serviceOn) {
-                                "Say “Jarvis” to wake me up, or tap to speak."
+                                if (WakeWordDetector.supportsOnDeviceRecognition(context)) {
+                                    "Say “Jarvis” to wake me up, or tap to speak."
+                                } else {
+                                    "Wake phrase is unavailable on this device. Tap to speak works without it."
+                                }
                             } else {
-                                "Start Jarvis to enable offline wake-word listening."
+                                if (WakeWordDetector.supportsOnDeviceRecognition(context)) {
+                                    "Start JARVIS to enable hands-free wake listening."
+                                } else {
+                                    "Hands-free wake listening needs an on-device speech service. You can still tap to speak."
+                                }
                             },
                             color = TextSecondary,
                             fontSize = 12.sp,
@@ -635,6 +610,68 @@ fun JarvisHomeScreen(
                     }
                 }
             }
+            }
+
+            if (!showSettings) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(AppTheme.colors.surface)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        JarvisMode.ORBIT to "Home",
+                        JarvisMode.CHAT to "Chat",
+                        JarvisMode.MOVE to "Actions",
+                        JarvisMode.VOICE to "Voice",
+                        JarvisMode.REVERSE to "Studio"
+                    ).forEach { (m, label) ->
+                        val selected = mode == m
+                        val tabBackground by animateColorAsState(
+                            targetValue = if (selected) Color(0xFF49334F) else Color.Transparent,
+                            animationSpec = tween(220),
+                            label = "mainTabBackground"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(tabBackground)
+                                .clickable {
+                                    mode = m
+                                    if (m != JarvisMode.ORBIT && serviceOn) {
+                                        context.startService(
+                                            Intent(context, OpenDroidService::class.java)
+                                                .setAction(OpenDroidService.ACTION_CANCEL_LISTEN)
+                                        )
+                                    }
+                                }
+                                .padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                if (selected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(AccentCyan)
+                                    )
+                                }
+                                Text(
+                                    text = label,
+                                    maxLines = 1,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) Color.White else TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

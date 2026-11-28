@@ -30,17 +30,17 @@ data class OpenDroidColors(
 
 // ── Dark palette: Jarvis neon-blue on black ───────────────
 val DarkPalette = OpenDroidColors(
-    background = Color(0xFF02060D),      // Deep space black-blue
-    surface = Color(0xFF07121F),         // Dark navy surface
-    cardBackground = Color(0xFF0B1B2E),  // Elevated navy card
-    borderColor = Color(0xFF0E4F7A),     // Blue glow border
-    textPrimary = Color(0xFFD6F6FF),     // Icy white-blue text
-    textSecondary = Color(0xFF6FA8C7),   // Soft steel blue
-    accentNeonGreen = Color(0xFF00D4FF), // Neon blue (Jarvis)
-    accentGreenButton = Color(0xFF00B8E6), // Neon blue buttons
-    accentPurple = Color(0xFF7C6CFF),    // Soft electric violet
-    accentCyan = Color(0xFF22E5FF),      // Bright cyan glow
-    accentRed = Color(0xFFFF4D4D),       // Alert red
+    background = Color(0xFF0B0A12),      // Graphite-plum command space
+    surface = Color(0xFF15121F),         // Raised graphite surface
+    cardBackground = Color(0xFF211B2D),  // Elevated plum graphite
+    borderColor = Color(0xFF49334F),     // Muted violet edge
+    textPrimary = Color(0xFFF7F0FF),     // Warm frost
+    textSecondary = Color(0xFFB8A9C9),   // Lavender slate
+    accentNeonGreen = Color(0xFFFFB547), // Reactor amber
+    accentGreenButton = Color(0xFFFFA62B), // Amber action surfaces
+    accentPurple = Color(0xFFB56BFF),    // Electric violet
+    accentCyan = Color(0xFF75E0C1),      // Mint telemetry
+    accentRed = Color(0xFFFF647C),       // Alert coral
     accentOrange = Color(0xFFFF9500),
     isDark = true
 )

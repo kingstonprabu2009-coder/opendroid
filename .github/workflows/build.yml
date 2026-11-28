@@ -1,11 +1,9 @@
 name: JARVIS Integrated APK Build
 
-# Validate the full cloud and Android test suites before producing the signed APK.
+# Full validation runs in validate.yml; this workflow is only for an approved APK release.
 on:
-  push:
-    branches:
-      - jarvis/master-brain-foundation
-  workflow_dispatch:
+  # Signed APK release is approval-gated: only manual dispatch builds it.
+  workflow_dispatch
 
 permissions:
   contents: read
