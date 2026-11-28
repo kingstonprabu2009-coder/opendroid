@@ -2,6 +2,8 @@
 buildscript {
     repositories {
         google()
+        // Google-hosted Maven Central mirror first; direct Central can rate-limit CI (HTTP 429).
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
         mavenCentral()
     }
     dependencies {
