@@ -124,10 +124,10 @@ android {
             // a Log double.
             returnDefaultValues = true
             // Robolectric fetches android-all jars itself (outside Gradle's
-            // dependency resolver). Use Maven Central's canonical endpoint
-            // instead of Robolectric's legacy repo1 hostname.
+            // dependency resolver). Use Google's Maven Central mirror to avoid
+            // intermittent direct Maven Central fetch failures in CI.
             all {
-                systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"
+                systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2"
                 systemProperty "robolectric.dependency.repo.id", "central"
             }
         }
