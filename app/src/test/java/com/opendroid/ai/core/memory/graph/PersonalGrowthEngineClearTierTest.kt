@@ -33,6 +33,21 @@ class PersonalGrowthEngineClearTierTest {
         notificationIntelligence = NotificationIntelligence(FakeNotificationDao(), memoryRepository)
     )
 
+
+    @Test
+    fun `synthesized context ranks and filters graph facts for the current goal`() = runBlocking {
+        engine.recordExplicitMemory("JARVIS project", "Building the Android assistant brain")
+        engine.recordExplicitMemory("Favourite colour", "Blue")
+        engine.recordAppUsage("CapCut", "Video Editing")
+        engine.recordAppUsage("CapCut", "Video Editing")
+        engine.recordAppUsage("CapCut", "Video Editing")
+
+        val relevant = engine.generateSynthesizedContext("JARVIS project")
+
+        assertTrue(relevant, relevant.contains("JARVIS project"))
+        assertTrue(relevant, !relevant.contains("Favourite colour"))
+    }
+
     @Test
     fun `clearing the sensitive tier also removes the plaintext label nodes`() = runBlocking {
         engine.recordSensitiveSecret("bank_pin", "1234", "Bank PIN")

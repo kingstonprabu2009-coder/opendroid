@@ -398,13 +398,36 @@ class PersonalGrowthEngine @Inject constructor(
 
     suspend fun generateSynthesizedContext(query: String = ""): String {
         val snapshot = getSnapshot()
-        val longTerm = snapshot.getNodesByTier(MemoryTier.LONG_TERM)
-        val patterns = snapshot.getNodesByTier(MemoryTier.LEARNED_PATTERN).filter { it.confidence >= 0.6f }
+        val queryTokens = query.lowercase()
+            .split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter { it.length >= 3 }
+            .toSet()
+        fun relevance(node: KnowledgeNode): Int {
+            if (queryTokens.isEmpty()) return 0
+            val label = node.label.lowercase()
+            val summary = node.summary.lowercase()
+            val properties = node.properties.values.joinToString(" ").lowercase()
+            return queryTokens.sumOf { token ->
+                (if (label.contains(token)) 3 else 0) +
+                    (if (summary.contains(token)) 2 else 0) +
+                    (if (properties.contains(token)) 1 else 0)
+            }
+        }
+        fun <T : KnowledgeNode> relevant(nodes: List<T>): List<T> =
+            if (queryTokens.isEmpty()) nodes
+            else nodes.filter { relevance(it) > 0 }
+
+        val longTerm = relevant(snapshot.getNodesByTier(MemoryTier.LONG_TERM))
+        val patterns = relevant(snapshot.getNodesByTier(MemoryTier.LEARNED_PATTERN))
+            .filter { it.confidence >= 0.6f }
 
         val sb = StringBuilder()
         if (longTerm.isNotEmpty()) {
             sb.append("[Long-Term Explicit Memory]\n")
-            longTerm.sortedByDescending { it.lastUpdated }.take(10).forEach { node ->
+            longTerm.sortedWith(
+                compareByDescending<KnowledgeNode> { relevance(it) }
+                    .thenByDescending { it.lastUpdated }
+            ).take(10).forEach { node ->
                 sb.append("• ${node.label}: ${node.summary}\n")
             }
         }
@@ -412,7 +435,10 @@ class PersonalGrowthEngine @Inject constructor(
         if (patterns.isNotEmpty()) {
             if (sb.isNotEmpty()) sb.append("\n")
             sb.append("[Learned Behavioral Patterns (Inferred)]\n")
-            patterns.sortedByDescending { it.confidence }.take(8).forEach { node ->
+            patterns.sortedWith(
+                compareByDescending<KnowledgeNode> { relevance(it) }
+                    .thenByDescending { it.confidence }
+            ).take(8).forEach { node ->
                 val confPercent = (node.confidence * 100).toInt()
                 sb.append("• ${node.summary} (${confPercent}% confidence)\n")
             }
