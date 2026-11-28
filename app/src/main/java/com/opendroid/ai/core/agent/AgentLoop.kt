@@ -12,7 +12,6 @@ import com.opendroid.ai.core.llm.PromptBudget
 import com.opendroid.ai.core.llm.ProviderCatalog
 import com.opendroid.ai.core.llm.ResponseFormat
 import com.opendroid.ai.core.llm.buildPlanningRequest
-import com.opendroid.ai.core.llm.prompts.PlanningPrompts
 import com.opendroid.ai.core.memory.MemoryManager
 import com.opendroid.ai.core.memory.ExecutionHistoryPrivacy
 import com.opendroid.ai.data.models.AutoMode
@@ -42,7 +41,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -1080,81 +1078,21 @@ class AgentLoop @Inject constructor(
             } else {
                 1500
             }
-            val plan = if (config.multiAgentModeEnabled && !isOnDevice) {
-                kotlinx.coroutines.coroutineScope {
-                    val plannerDeferred = async(Dispatchers.Default) {
-                        provider.complete(
-                            buildPlanningRequest(
-                                userMsg = userMsg,
-                                relevantContext = relevantContext,
-                                isOnDevice = isOnDevice,
-                                temperature = 0.2f,
-                                maxTokens = 1500
-                            ).copy(teamId = teamId)
-                        )
-                    }
-
-                    val criticDeferred = async(Dispatchers.Default) {
-                        provider.complete(
-                            LLMRequest(
-                                systemPrompt = PlanningPrompts.CRITIC_SYSTEM_PROMPT,
-                                messages = listOf(userMsg),
-                                temperature = 0.2f,
-                                maxTokens = 1000,
-                                responseFormat = ResponseFormat.TEXT,
-                                teamId = teamId
-                            )
-                        )
-                    }
-
-                    val plannerResponse = plannerDeferred.await()
-                    val criticResponse = criticDeferred.await()
-
-                    reportLocalPlanningLatency(plannerResponse)
-                    reportLocalPlanningLatency(criticResponse)
-
-                    val mergePrompt = """
-                        ${PlanningPrompts.MERGE_SYSTEM_PROMPT}
-                        
-                        User Goal: ${userMsg.text}
-                        Initial Plan: ${plannerResponse.content}
-                        Critic Safety & Edge Case Report: ${criticResponse.content}
-                    """.trimIndent()
-
-                    val mergeResponse = provider.complete(
-                        LLMRequest(
-                            systemPrompt = mergePrompt,
-                            messages = listOf(
-                                ChatMessage(
-                                    id = UUID.randomUUID().toString(),
-                                    text = "Merge the plan and critique into the final JSON plan.",
-                                    sender = ChatMessage.Sender.USER,
-                                    imageBase64 = userMsg.imageBase64
-                                )
-                            ),
-                            temperature = 0.1f,
-                            maxTokens = 1500,
-                            responseFormat = ResponseFormat.JSON,
-                            teamId = teamId
-                        )
-                    )
-                    reportLocalPlanningLatency(mergeResponse)
-
-                    parsePlanFromLlmResponse(mergeResponse.content, userMsg.text)
-                }
-            } else {
-                val response = provider.complete(
-                    buildPlanningRequest(
-                        userMsg = userMsg,
-                        relevantContext = relevantContext,
-                        isOnDevice = isOnDevice,
-                        temperature = 0.1f,
-                        maxTokens = maxTokensForPlan
-                    ).copy(teamId = teamId)
-                )
-                reportLocalPlanningLatency(response)
-                parsePlanFromLlmResponse(response.content, userMsg.text)
-            }
+            // One user request is handled by one selected provider call. Keep planning
+            // single-pass: parallel critic/merge calls add latency and violate the
+            // JARVIS one-model/one-request execution contract. Safety is enforced
+            // deterministically by PlanValidator and ActionDispatcher after parsing.
+            val response = provider.complete(
+                buildPlanningRequest(
+                    userMsg = userMsg,
+                    relevantContext = relevantContext,
+                    isOnDevice = isOnDevice,
+                    temperature = 0.1f,
+                    maxTokens = maxTokensForPlan
+                ).copy(teamId = teamId)
+            )
+            reportLocalPlanningLatency(response)
+            val plan = parsePlanFromLlmResponse(response.content, userMsg.text)
 
             // The validated copy is what runs, so it is what gets approved and shown:
             // validation can add steps the model's own goal and count don't mention.

@@ -2051,30 +2051,21 @@ fun SettingsScreen(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Multi-Agent Planning Mode",
+                                    text = "Single-Model Planning",
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = "Use critic and plan merger agents for safer, more robust plan generation.",
+                                    text = "Each request uses one selected model. PlanValidator and ActionDispatcher enforce safety.",
                                     fontSize = 12.sp,
                                     color = TextSecondary
                                 )
                             }
-                            Switch(
-                                checked = config.multiAgentModeEnabled,
-                                onCheckedChange = { viewModel.updateMultiAgentMode(it) },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = TextPrimary,
-                                    checkedTrackColor = TextPrimary.copy(alpha = 0.5f)
-                                )
-                            )
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
